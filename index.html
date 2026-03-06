@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game - Vidas y Colores</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --container-bg: #161b22;
+            --snake-head: #ffffff;
+            --food-color: #ff0055;
+            --text-color: #c9d1d9;
+            --accent-color: #58a6ff;
+            --lives-color: #ff4747;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            background-color: var(--container-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid #30363d;
+        }
+
+        .header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 440px;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr 1fr;
+            width: 100%;
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            gap: 10px;
+        }
+
+        .stats-column {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 28px;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #00ff9d, #00d1ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .score-box {
+            color: var(--accent-color);
+        }
+
+        .lives-box {
+            color: var(--lives-color);
+        }
+
+        .high-score-box {
+            color: #f2cc60;
+        }
+
+        .time-box {
+            color: #ffffff;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000;
+            border-radius: 4px;
+            border: 2px solid #30363d;
+        }
+
+        .controls-hint {
+            margin-top: 15px;
+            font-size: 14px;
+            color: #8b949e;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(13, 17, 23, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            z-index: 10;
+            display: none;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .btn-restart {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: var(--accent-color);
+            border: none;
+            color: white;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .btn-restart:hover {
+            background: #1f6feb;
+            transform: scale(1.05);
+        }
+
+        .game-over-text {
+            color: var(--lives-color);
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .final-stats {
+            font-size: 16px;
+            line-height: 1.6;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h1>SNAKE EVOLUTION</h1>
+        <div class="stats-bar">
+            <div class="stats-column">
+                <div class="lives-box">Vidas: <span id="lives">3</span></div>
+                <div class="time-box">Tiempo: <span id="currentTime">00:00</span></div>
+            </div>
+            <div class="stats-column">
+                <div class="score-box">Puntos: <span id="score">0</span></div>
+            </div>
+            <div class="stats-column">
+                <div class="high-score-box">Mejor: <span id="highScore">0</span></div>
+                <div class="high-score-box" style="font-size: 12px;">Récord: <span id="bestTime">00:00</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <canvas id="snakeGame" width="400" height="400"></canvas>
+
+        <div id="overlay">
+            <div id="status-text" class="game-over-text">SNAKE EVOLUTION</div>
+            <div id="final-stats-container" style="display: none; width: 100%;">
+                <div class="final-stats">
+                    <div style="text-align: right;">
+                        <div>Puntos: <span id="final-score">0</span></div>
+                        <div>Tiempo: <span id="final-time">00:00</span></div>
+                    </div>
+                    <div style="text-align: left; color: #f2cc60;">
+                        <div>Mejor: <span id="best-score">0</span></div>
+                        <div>Récord: <span id="best-time-rec">00:00</span></div>
+                    </div>
+                </div>
+            </div>
+            <button id="action-btn" class="btn-restart" onclick="startGame()">Empezar Juego</button>
+        </div>
+    </div>
+
+    <div style="margin-top: 15px; font-size: 14px; color: #8b949e;">Usa las flechas para moverte</div>
+
+    <script>
+        const canvas = document.getElementById('snakeGame');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const livesElement = document.getElementById('lives');
+        const highScoreElement = document.getElementById('highScore');
+        const currentTimeElement = document.getElementById('currentTime');
+        const bestTimeElement = document.getElementById('bestTime');
+
+        const overlay = document.getElementById('overlay');
+        const statusText = document.getElementById('status-text');
+        const finalStatsContainer = document.getElementById('final-stats-container');
+        const finalScoreLabel = document.getElementById('final-score');
+        const finalTimeLabel = document.getElementById('final-time');
+        const bestScoreLabel = document.getElementById('best-score');
+        const bestTimeRecLabel = document.getElementById('best-time-rec');
+        const actionBtn = document.getElementById('action-btn');
+
+        // Configuración
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('snakeHighScore')) || 0;
+        let bestTime = parseInt(localStorage.getItem('snakeBestTime')) || 0; // en segundos
+
+        let lives = 3;
+        let dx = 0;
+        let dy = 0;
+        let nextDirection = { x: 0, y: -1 };
+        let snake = [];
+        let food = { x: 5, y: 5 };
+        let gameActive = false;
+        let snakeColor = "#00d1ff";
+
+        let startTime;
+        let totalSeconds = 0;
+        let timerInterval;
+
+        const neonColors = ["#00d1ff", "#00ff9d", "#bc13fe", "#f2cc60", "#ff8c00", "#ff0055"];
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function updateTimer() {
+            if (!gameActive) return;
+            totalSeconds++;
+            currentTimeElement.innerHTML = formatTime(totalSeconds);
+        }
+
+        function initSnake() {
+            snake = [
+                { x: 10, y: 10 },
+                { x: 10, y: 11 },
+                { x: 10, y: 12 }
+            ];
+
+            const directions = [
+                { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 }
+            ];
+            nextDirection = directions[Math.floor(Math.random() * directions.length)];
+            dx = nextDirection.x;
+            dy = nextDirection.y;
+        }
+
+        document.addEventListener('keydown', changeDirection);
+
+        function main() {
+            if (!gameActive) return;
+
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                main();
+            }, 150); // Velocidad disminuida (antes 100)
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = "#111";
+            for (let i = 0; i < canvas.width; i += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i); ctx.lineTo(canvas.width, i);
+                ctx.stroke();
+            }
+        }
+
+        function drawSnake() {
+            snake.forEach((part, index) => {
+                const isHead = index === 0;
+                ctx.fillStyle = isHead ? "white" : snakeColor;
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 1, gridSize - 1);
+
+                if (!isHead) {
+                    ctx.shadowBlur = 5;
+                    ctx.shadowColor = snakeColor;
+                    ctx.strokeRect(part.x * gridSize, part.y * gridSize, gridSize - 1, gridSize - 1);
+                    ctx.shadowBlur = 0;
+                }
+            });
+        }
+
+        function advanceSnake() {
+            dx = nextDirection.x;
+            dy = nextDirection.y;
+
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount || collisionWithSelf(head)) {
+                handleLifeLoss();
+                return;
+            }
+
+            snake.unshift(head);
+
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreElement.innerHTML = score;
+                if (score > highScore) {
+                    highScore = score;
+                    highScoreElement.innerHTML = highScore;
+                    localStorage.setItem('snakeHighScore', highScore);
+                }
+                changeSnakeColor();
+                createFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function collisionWithSelf(head) {
+            for (let i = 0; i < snake.length; i++) {
+                if (snake[i].x === head.x && snake[i].y === head.y) return true;
+            }
+            return false;
+        }
+
+        function changeSnakeColor() {
+            const currentIndex = neonColors.indexOf(snakeColor);
+            let nextIndex;
+            do {
+                nextIndex = Math.floor(Math.random() * neonColors.length);
+            } while (nextIndex === currentIndex);
+            snakeColor = neonColors[nextIndex];
+        }
+
+        function handleLifeLoss() {
+            lives--;
+            livesElement.innerHTML = lives;
+
+            if (lives > 0) {
+                initSnake();
+                createFood();
+            } else {
+                gameActive = false;
+                clearInterval(timerInterval);
+
+                // Verificar si hay nuevo récord de tiempo (más tiempo sobreviviendo)
+                if (totalSeconds > bestTime) {
+                    bestTime = totalSeconds;
+                    localStorage.setItem('snakeBestTime', bestTime);
+                    bestTimeElement.innerHTML = formatTime(bestTime);
+                }
+
+                statusText.innerHTML = "¡FIN DEL JUEGO!";
+                finalStatsContainer.style.display = "block";
+                finalScoreLabel.innerHTML = score;
+                finalTimeLabel.innerHTML = formatTime(totalSeconds);
+                bestScoreLabel.innerHTML = highScore;
+                bestTimeRecLabel.innerHTML = formatTime(bestTime);
+                actionBtn.innerHTML = "Jugar de Nuevo";
+                overlay.style.display = "flex";
+            }
+        }
+
+        function createFood() {
+            food = {
+                x: Math.floor(Math.random() * tileCount),
+                y: Math.floor(Math.random() * tileCount)
+            };
+            snake.forEach(part => {
+                if (part.x === food.x && part.y === food.y) createFood();
+            });
+        }
+
+        function drawFood() {
+            ctx.fillStyle = "#ff0055";
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#ff0055";
+            ctx.beginPath();
+            ctx.arc(food.x * gridSize + gridSize / 2, food.y * gridSize + gridSize / 2, gridSize / 2.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function changeDirection(event) {
+            const keyPressed = event.keyCode;
+            const LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40;
+
+            if (keyPressed === LEFT && dx !== 1) nextDirection = { x: -1, y: 0 };
+            if (keyPressed === UP && dy !== 1) nextDirection = { x: 0, y: -1 };
+            if (keyPressed === RIGHT && dx !== -1) nextDirection = { x: 1, y: 0 };
+            if (keyPressed === DOWN && dy !== -1) nextDirection = { x: 0, y: 1 };
+        }
+
+        function startGame() {
+            if (lives <= 0) {
+                lives = 3;
+                score = 0;
+                totalSeconds = 0;
+                scoreElement.innerHTML = "0";
+                livesElement.innerHTML = "3";
+                currentTimeElement.innerHTML = "00:00";
+                snakeColor = "#00d1ff";
+            }
+
+            overlay.style.display = "none";
+            finalStatsContainer.style.display = "none";
+            initSnake();
+            createFood();
+            gameActive = true;
+
+            // Iniciar cronómetro
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+
+            main();
+        }
+
+        // Mostrar overlay inicial
+        highScoreElement.innerHTML = highScore;
+        bestTimeElement.innerHTML = formatTime(bestTime);
+        overlay.style.display = "flex";
+        clearCanvas(); // Dibujar fondo inicial
+    </script>
+</body>
+
+</html>
